@@ -113,14 +113,14 @@ export function DialogSessionList() {
   const searchState = createMemo(() => {
     const query = filter().trim()
     if (query !== search().trim() || searchResults.loading)
-      return { message: query ? "Searching sessions…" : "Loading sessions…", error: false }
+      return { message: query ? "Recherche des sessions…" : "Chargement des sessions…", error: false }
     const result = searchResults()
     if (result?.query === query && result.error)
       return {
-        message: query ? "Could not search sessions. Change the search to try again." : "Could not load sessions.",
+        message: query ? "Échec de la recherche. Modifiez la requête pour réessayer." : "Impossible de charger les sessions.",
         error: true,
       }
-    return { message: query ? "No sessions found" : "No sessions available", error: false }
+    return { message: query ? "Aucune session trouvée" : "Aucune session disponible", error: false }
   })
 
   const quickSwitchHint = createMemo(() => {
@@ -205,13 +205,13 @@ export function DialogSessionList() {
             Sessions
           </text>
           <Show when={!allProjects() && currentProjectName()}>
-            <text fg={theme.text.muted}> for {currentProjectName()}</text>
+            <text fg={theme.text.muted}> · {currentProjectName()}</text>
           </Show>
         </box>
       }
       searchInTitle
       titlePlaceholder={
-        !allProjects() && currentProjectName() ? `Search sessions in ${currentProjectName()}` : "Search sessions"
+        !allProjects() && currentProjectName() ? `Rechercher dans ${currentProjectName()}` : "Rechercher une session"
       }
       options={options()}
       skipFilter={true}
@@ -224,7 +224,7 @@ export function DialogSessionList() {
       bindings={[
         {
           bind: "ctrl+a",
-          title: allProjects() ? "Show current directory sessions" : "Show all project sessions",
+          title: allProjects() ? "Sessions du répertoire courant" : "Sessions de tous les projets",
           group: "Dialog",
           run: () => {
             void updatePrefs((draft) => {

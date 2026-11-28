@@ -442,7 +442,7 @@ export function Prompt(props: PromptProps) {
   const promptCommands = createMemo(() =>
     [
       {
-        title: "Clear prompt",
+        title: "Vider le prompt",
         name: "prompt.clear",
         category: "Prompt",
         palette: undefined,
@@ -452,7 +452,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Submit prompt",
+        title: "Envoyer le prompt",
         name: "prompt.submit",
         category: "Prompt",
         palette: undefined,
@@ -467,7 +467,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Queue prompt",
+        title: "Mettre en file",
         name: "prompt.queue",
         category: "Prompt",
         run: async (_input: string | undefined, event?: KeyEvent) => {
@@ -481,7 +481,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Remove editor context",
+        title: "Retirer le contexte éditeur",
         name: "prompt.editor_context.clear",
         category: "Prompt",
         enabled: Boolean(editorContext()),
@@ -491,7 +491,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Paste",
+        title: "Coller",
         name: "prompt.paste",
         category: "Prompt",
         palette: undefined,
@@ -515,14 +515,14 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "View image attachments",
+        title: "Voir les images jointes",
         name: "prompt.images.view",
         category: "Prompt",
         enabled: imageAttachments().length > 0,
         run: () => openImagePreview(0),
       },
       {
-        title: "Interrupt session",
+        title: "Interrompre la session",
         name: "session.interrupt",
         category: "Session",
         palette: undefined,
@@ -553,7 +553,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Background blocking tools",
+        title: "Mettre les outils bloquants en arrière-plan",
         name: "session.background",
         category: "Session",
         palette: undefined,
@@ -570,7 +570,7 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Open editor",
+        title: "Ouvrir l'éditeur externe",
         category: "Session",
         name: "prompt.editor",
         slash: { name: "editor" },
@@ -587,7 +587,7 @@ export function Prompt(props: PromptProps) {
               data.location.default().directory ||
               paths.cwd,
           }).catch((error) => {
-            toast.show({ title: "Failed to open editor", message: errorMessage(error), variant: "error" })
+            toast.show({ title: "Impossible d'ouvrir l'éditeur", message: errorMessage(error), variant: "error" })
           })
           if (!content) return
           const normalized = normalizePromptContent(content)
@@ -641,8 +641,8 @@ export function Prompt(props: PromptProps) {
         },
       },
       {
-        title: "Manage workspaces",
-        desc: "Manage workspaces",
+        title: "Espaces de travail",
+        desc: "Gérer les worktrees / espaces de travail",
         name: "session.move",
         category: "Session",
         slash: { name: "worktrees" },

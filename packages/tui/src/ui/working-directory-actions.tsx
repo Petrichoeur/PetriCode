@@ -23,7 +23,7 @@ export function useWorkingDirectoryActions(input: { directory: () => string | un
         renderFilter={false}
         options={[
           {
-            title: "Copy path",
+            title: "Copier le chemin",
             value: "location.copy",
             description: directory,
             onSelect: (dialog) => {

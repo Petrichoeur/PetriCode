@@ -51,19 +51,19 @@ export default Plugin.define({
           commands: [
             {
               id: "session.aside",
-              title: "Ask a side question",
-              description: "One-shot answer from the session's context without adding to the conversation",
+              title: "Poser une question annexe",
+              description: "Réponse ponctuelle depuis la session sans l'ajouter à la discussion",
               group: "Session",
               palette: true,
               slash: { name: "btw", arguments: true },
               async run(input) {
                 const route = context.ui.router.current()
                 if (route.type !== "session") {
-                  toast.show({ message: "Open a session first", variant: "warning" })
+                  toast.show({ message: "Ouvrez d'abord une session", variant: "warning" })
                   return
                 }
                 const question =
-                  input?.trim() || (await context.ui.dialog.prompt({ title: "/btw", placeholder: "Ask anything" }))
+                  input?.trim() || (await context.ui.dialog.prompt({ title: "/btw", placeholder: "Posez votre question" }))
                 if (!question) return
                 setPending((count) => count + 1)
                 await context.client.session
