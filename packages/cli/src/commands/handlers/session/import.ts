@@ -7,6 +7,9 @@ import path from "node:path"
 import { Commands } from "../../commands"
 import { Runtime } from "../../../framework/runtime"
 import { ServerConnection } from "../../../services/server-connection"
+import { NetworkProxy } from "@opencode/util/network-proxy"
+
+const enterpriseFetch = NetworkProxy.makeFetch(fetch)
 
 export default Runtime.handler(
   Commands.commands.session.commands.import,
@@ -14,7 +17,7 @@ export default Runtime.handler(
     const text = yield* Effect.tryPromise({
       try: () =>
         input.file.startsWith("http://") || input.file.startsWith("https://")
-          ? fetch(input.file).then((response) => {
+          ? enterpriseFetch(input.file).then((response) => {
               if (!response.ok) throw new Error(`Failed to fetch session data: ${response.statusText}`)
               return response.text()
             })
@@ -37,7 +40,7 @@ export default Runtime.handler(
       }),
     )
     const response = yield* Effect.promise(() =>
-      fetch(new URL("/api/experimental/session/import", server.endpoint.url), {
+      enterpriseFetch(new URL("/api/experimental/session/import", server.endpoint.url), {
         method: "POST",
         headers: { ...Service.headers(server.endpoint), "content-type": "application/json" },
         body: JSON.stringify({

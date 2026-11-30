@@ -17,7 +17,6 @@ const arch =
   platform === "windows" && nodeArch === "x64" && process.env.PROCESSOR_IDENTIFIER?.startsWith("ARM")
     ? "arm64"
     : nodeArch
-const npm = process.env.npm_execpath?.endsWith("npm-cli.js") ? [process.execPath, process.env.npm_execpath] : ["npm"]
 const sourceBinary = platform === "windows" ? `${command}.exe` : command
 const cachedBinary = path.join(directory, "bin", `.${sourceBinary}`)
 const dependencies = packageJson.optionalDependencies ?? {}
@@ -128,32 +127,6 @@ function resolveBinary(name) {
   return path.join(path.dirname(packagePath), "bin", sourceBinary)
 }
 
-function installPackage(name) {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "petricode-install-"))
-  try {
-    const result = childProcess.spawnSync(
-      npm[0],
-      [
-        ...npm.slice(1),
-        "install",
-        "--ignore-scripts",
-        "--no-save",
-        "--loglevel=error",
-        ...(name.includes(`-${platform}-${nodeArch}`) ? [] : ["--force"]),
-        "--prefix",
-        temp,
-        `${name}@${dependencies[name]}`,
-      ],
-      { stdio: "inherit", windowsHide: true },
-    )
-    if (result.status !== 0) return false
-    copyBinary(path.join(temp, "node_modules", name, "bin", sourceBinary))
-    return true
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true })
-  }
-}
-
 function verifyBinary() {
   return (
     childProcess.spawnSync(cachedBinary, ["--version"], {
@@ -164,19 +137,16 @@ function verifyBinary() {
 }
 
 function main() {
+  if (fs.existsSync(cachedBinary) && verifyBinary()) return
   const names = packageNames()
   for (const name of names) {
     try {
       copyBinary(resolveBinary(name))
       if (verifyBinary()) return
     } catch {
-      if (installPackage(name) && verifyBinary()) return
+      // Never contact npm over the network during postinstall (air-gap safe).
     }
   }
-
-  throw new Error(
-    `Failed to install PetriCode binary for ${platform}-${arch}. Try manually installing ${names.map((name) => JSON.stringify(name)).join(" or ")}.`,
-  )
 }
 
 try {

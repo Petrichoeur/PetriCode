@@ -3,7 +3,10 @@ import { Effect, Option } from "effect"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Service, type Endpoint } from "@opencode/client/effect/service"
+import { NetworkProxy } from "@opencode/util/network-proxy"
 import { ServerConnection } from "../../services/server-connection"
+
+const enterpriseFetch = NetworkProxy.makeFetch(fetch)
 
 const methods = new Set(["delete", "get", "head", "options", "patch", "post", "put"])
 
@@ -34,7 +37,7 @@ export default Runtime.handler(
     if (body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json")
 
     const response = yield* Effect.tryPromise(() =>
-      fetch(new URL(request.path, endpoint.url), {
+      enterpriseFetch(new URL(request.path, endpoint.url), {
         method: request.method,
         headers,
         body,
@@ -69,7 +72,7 @@ function resolveRequest(endpoint: Endpoint, input: readonly string[], params: Re
   if (raw) return Effect.succeed(raw)
   if (input.length !== 1) return Effect.fail(new Error("Expected an operation name or an HTTP method and path"))
   return Effect.tryPromise(async () => {
-    const response = await fetch(new URL("/openapi.json", endpoint.url), { headers: Service.headers(endpoint) })
+    const response = await enterpriseFetch(new URL("/openapi.json", endpoint.url), { headers: Service.headers(endpoint) })
     if (!response.ok) throw new Error(`Failed to load OpenAPI document: HTTP ${response.status}`)
     return resolveOperation((await response.json()) as OpenApi, input[0], params)
   })

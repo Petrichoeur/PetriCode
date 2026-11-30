@@ -18,19 +18,9 @@ import { EffectFlock } from "@opencode/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
+import { bootstrapCliNetwork } from "./network-bootstrap"
 
-// Keep requests to the local service off any proxy. Bun reads lowercase `no_proxy` alone whenever it is set, so both
-// spellings get the same merged list.
-const noProxy = [
-  ...new Set(
-    [process.env.NO_PROXY, process.env.no_proxy, "127.0.0.1,localhost,::1"].flatMap((value) =>
-      (value ?? "").split(",").flatMap((entry) => entry.trim() || []),
-    ),
-  ),
-].join(",")
-
-process.env.NO_PROXY = noProxy
-process.env.no_proxy = noProxy
+bootstrapCliNetwork()
 
 ensurePluginRuntime()
 
@@ -66,6 +56,7 @@ const Handlers = Runtime.handlers(Commands, {
     config: () => import("./commands/handlers/debug/config"),
     "heap-dump": () => import("./commands/handlers/debug/heap-dump"),
     paths: () => import("./commands/handlers/debug/paths"),
+    network: () => import("./commands/handlers/debug/network"),
   },
   mcp: {
     list: () => import("./commands/handlers/mcp/list"),

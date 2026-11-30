@@ -13,6 +13,7 @@ import { ConfigFormatter } from "./config/formatter.js"
 import { ConfigLSP } from "./config/lsp.js"
 import { ConfigMCP } from "./config/mcp.js"
 import { ConfigModel } from "./config/model.js"
+import { ConfigNetwork } from "./config/network.js"
 import { ConfigPlugin } from "./config/plugin.js"
 import { ConfigPolicy } from "./config/policy.js"
 import { ConfigProvider } from "./config/provider.js"
@@ -49,6 +50,9 @@ export class Info extends Schema.Class<Info>("Config.Info")({
     .annotate({
       description: "Enterprise sharing service configuration",
     }),
+  network: ConfigNetwork.Info.pipe(optional).annotate({
+    description: "Enterprise network proxy, NO_PROXY bypass rules, custom CA certificates, and air-gapped mode",
+  }),
   username: Schema.String.pipe(optional).annotate({
     description: "Username displayed in conversations and used for telemetry identity",
   }),

@@ -127,8 +127,15 @@ function findBinary(startDir) {
   }
 }
 
+const direct = path.join(scriptDir, binary)
 const localDist = path.join(scriptDir, "..", "dist", `cli-${platform}-${arch}`, "bin", binary)
-const resolved = envPath || (fs.existsSync(cached) ? cached : findBinary(scriptDir) || (fs.existsSync(localDist) ? localDist : undefined))
+const resolved =
+  envPath ||
+  (fs.existsSync(cached)
+    ? cached
+    : direct !== fs.realpathSync(__filename) && fs.existsSync(direct)
+      ? direct
+      : findBinary(scriptDir) || (fs.existsSync(localDist) ? localDist : undefined))
 if (!resolved) {
   console.error(
     `Could not find the PetriCode binary for ${platform}-${arch}. Try installing ` +

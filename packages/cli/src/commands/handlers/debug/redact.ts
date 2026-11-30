@@ -8,7 +8,7 @@ export function redactConfig(value: unknown, headers = false): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => {
       if (typeof item === "string" && (headers || secretName.test(key))) return [key, "***"]
-      if (typeof item === "string" && /^https?:\/\//i.test(item)) {
+      if (typeof item === "string" && /^(?:https?|socks5h?|wss?):\/\//i.test(item)) {
         if (!URL.canParse(item)) return [key, "***"]
         const url = new URL(item)
         if (url.username || url.password || [...url.searchParams.keys()].some((name) => secretName.test(name)))

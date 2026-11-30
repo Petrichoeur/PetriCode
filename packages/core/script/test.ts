@@ -23,6 +23,7 @@ const environment = {
   ),
   HOME: home,
   OPENCODE_TEST_HOME: home,
+  PETRICODE_TEST_HOME: home,
   XDG_CONFIG_HOME: path.join(home, ".config"),
   XDG_DATA_HOME: path.join(home, ".local", "share"),
   XDG_CACHE_HOME: path.join(home, ".cache"),
@@ -30,6 +31,9 @@ const environment = {
   OPENCODE_CONFIG_DIR: path.join(home, ".config", "opencode"),
   OPENCODE_CONFIG: undefined,
   OPENCODE_CONFIG_CONTENT: undefined,
+  PETRICODE_CONFIG_DIR: path.join(home, ".config", "petricode"),
+  PETRICODE_CONFIG: undefined,
+  PETRICODE_CONFIG_CONTENT: undefined,
   TMPDIR: temporary,
   ...(process.platform === "win32" ? { USERPROFILE: home, TMP: temporary, TEMP: temporary } : {}),
 }

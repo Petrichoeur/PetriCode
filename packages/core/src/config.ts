@@ -13,6 +13,7 @@ import { Bus } from "./bus.js"
 import { Watcher } from "./filesystem/watcher.js"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
+import { NetworkProxy, type NetworkSettings } from "@opencode/util/network-proxy"
 import { Location } from "./location.js"
 import { AbsolutePath } from "./schema.js"
 import { ConfigVariable } from "./config/variable.js"
@@ -30,6 +31,27 @@ import { ChildProcess } from "effect/process"
 export function latest<K extends keyof Info>(entries: readonly Entry[], key: K): Info[K] | undefined {
   return entries.findLast((entry): entry is Document => entry.type === "document" && entry.info[key] !== undefined)
     ?.info[key]
+}
+
+const toList = (value: string | readonly string[] | undefined): string[] =>
+  value === undefined ? [] : typeof value === "string" ? [value] : [...value]
+
+export function mergeNetwork(entries: readonly Entry[]): NetworkSettings | undefined {
+  const networks = entries
+    .filter((entry): entry is Document => entry.type === "document" && entry.info.network !== undefined)
+    .map((entry) => entry.info.network!)
+  if (networks.length === 0) return undefined
+  const noProxy = [...new Set(networks.flatMap((item) => toList(item.noProxy)))]
+  const caCert = [...new Set(networks.flatMap((item) => toList(item.caCert)))]
+  return {
+    proxy: networks.findLast((item) => item.proxy !== undefined)?.proxy,
+    httpProxy: networks.findLast((item) => item.httpProxy !== undefined)?.httpProxy,
+    httpsProxy: networks.findLast((item) => item.httpsProxy !== undefined)?.httpsProxy,
+    noProxy: noProxy.length > 0 ? noProxy : undefined,
+    caCert: caCert.length > 0 ? caCert : undefined,
+    tlsRejectUnauthorized: networks.findLast((item) => item.tlsRejectUnauthorized !== undefined)?.tlsRejectUnauthorized,
+    offline: networks.findLast((item) => item.offline !== undefined)?.offline,
+  }
 }
 
 export interface Interface {
@@ -399,6 +421,7 @@ export const layer = (options?: Options) =>
 
       const initial = yield* ConfigDiscovery.discover(options)
       let { configs, isInput, sources } = yield* load(initial)
+      NetworkProxy.configure(mergeNetwork(configs))
       const updates = yield* PubSub.unbounded<Watcher.Update>()
       const reloads = yield* PubSub.sliding<void>(1)
       // Readiness rescans recover writes made before a watch attached.
@@ -443,6 +466,7 @@ export const layer = (options?: Options) =>
           if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged) return
           sources = next.sources
           configs = next.configs
+          NetworkProxy.configure(mergeNetwork(configs))
           yield* bus.publish(Event.Updated, {})
         },
         (effect) => reloadLock.withPermit(effect),

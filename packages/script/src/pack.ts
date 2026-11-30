@@ -7,6 +7,7 @@ const root = path.resolve(import.meta.dir, "../../..")
 // Release outputs land at the repository root, where the release workflow uploads them.
 export const npmDir = path.join(root, "dist", "npm")
 export const archiveDir = path.join(root, "dist", "archives")
+export const offlineDir = path.join(root, "dist", "offline")
 
 type Manifest = {
   name: string

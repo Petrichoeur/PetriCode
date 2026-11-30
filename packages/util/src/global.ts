@@ -14,10 +14,10 @@ const { data, cache, config, state, tmp } = roots(app)
 
 const paths = {
   get home() {
-    return process.env.PETRICODE_TEST_HOME ?? os.homedir()
+    return process.env.PETRICODE_HOME ?? process.env.PETRICODE_TEST_HOME ?? os.homedir()
   },
   data,
-  bin: path.join(cache, "bin"),
+  bin: process.env.PETRICODE_BIN_DIR || path.join(cache, "bin"),
   log: path.join(data, "log"),
   repos: path.join(data, "repos"),
   cache,
@@ -46,17 +46,19 @@ export interface Interface {
 
 export function make(input: Partial<Interface> = {}): Interface {
   // The acquired service canonicalizes default tmp; use it instead of Path.tmp for path comparisons.
+  const resolved = roots(app)
+  const overrides = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
   return {
-    home: Path.home,
-    data: Path.data,
-    cache: Path.cache,
-    config: Path.config,
-    state: Path.state,
-    tmp: input.tmp ?? Path.tmp,
-    bin: Path.bin,
-    log: Path.log,
-    repos: Path.repos,
-    ...input,
+    home: process.env.PETRICODE_HOME ?? process.env.PETRICODE_TEST_HOME ?? os.homedir(),
+    data: resolved.data,
+    cache: resolved.cache,
+    config: resolved.config,
+    state: resolved.state,
+    tmp: resolved.tmp,
+    bin: process.env.PETRICODE_BIN_DIR || path.join(resolved.cache, "bin"),
+    log: path.join(resolved.data, "log"),
+    repos: path.join(resolved.data, "repos"),
+    ...overrides,
   }
 }
 
@@ -76,7 +78,20 @@ const acquire = (input: Partial<Interface>) =>
 
 const layer = Layer.effect(
   Service,
-  Effect.suspend(() => acquire({ config: process.env.PETRICODE_CONFIG_DIR ?? Path.config })),
+  Effect.suspend(() => {
+    const resolved = roots(app)
+    return acquire({
+      home: process.env.PETRICODE_HOME ?? process.env.PETRICODE_TEST_HOME ?? os.homedir(),
+      data: resolved.data,
+      cache: resolved.cache,
+      config: resolved.config,
+      state: resolved.state,
+      ...(process.env.PETRICODE_TMP_DIR ? { tmp: resolved.tmp } : {}),
+      bin: process.env.PETRICODE_BIN_DIR ?? path.join(resolved.cache, "bin"),
+      log: path.join(resolved.data, "log"),
+      repos: path.join(resolved.data, "repos"),
+    })
+  }),
 )
 
 export const node = makeGlobalNode({ service: Service, layer: layer, deps: [] })

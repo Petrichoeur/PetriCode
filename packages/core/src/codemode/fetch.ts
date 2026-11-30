@@ -1,6 +1,7 @@
 export * as CodeModeFetch from "./fetch.js"
 
 import { Extension } from "@opencode/codemode"
+import { NetworkProxy } from "@opencode/util/network-proxy"
 import { isRecord } from "@opencode/util/record"
 import { Effect, Option } from "effect"
 import { Location } from "../location.js"
@@ -10,6 +11,7 @@ import { CodeModeBun } from "./bun.js"
 import { CodeModeExecution } from "./execution.js"
 
 const TIMEOUT_MS = 30_000
+const enterpriseFetch = NetworkProxy.makeFetch(globalThis.fetch)
 
 type Init = {
   readonly method?: string
@@ -77,7 +79,7 @@ const fetch = (input: string | URL, given: Init = {}) =>
     let request = init
     for (let redirects = 0; ; redirects++) {
       const response = yield* Effect.tryPromise({
-        try: () => globalThis.fetch(target, { ...request, redirect: "manual", signal }),
+        try: () => enterpriseFetch(target, { ...request, redirect: "manual", signal }),
         catch: (error) => error,
       })
       const location = response.headers.get("location")

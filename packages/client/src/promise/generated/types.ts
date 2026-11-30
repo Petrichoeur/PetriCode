@@ -2521,6 +2521,15 @@ export type ConfigEntry =
         update?: "disable" | "notify" | "auto"
         share?: "manual" | "auto" | "disabled"
         enterprise?: { url?: string }
+        network?: {
+          proxy?: string | false
+          httpProxy?: string
+          httpsProxy?: string
+          noProxy?: string | Array<string>
+          caCert?: string | Array<string>
+          tlsRejectUnauthorized?: boolean
+          offline?: boolean
+        }
         username?: string
         timezone?: string
         automations?: boolean

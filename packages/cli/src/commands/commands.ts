@@ -147,6 +147,16 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
             ),
           },
         }),
+        Spec.make("network", {
+          description: "Diagnostiquer la configuration proxy, NO_PROXY, certificats CA et mode hors-ligne",
+          globalFlags: ServerFlags,
+          params: {
+            url: Argument.String("url").pipe(
+              Argument.withDescription("URL cible optionnelle pour tester le routage proxy/direct (ex: https://vllm.interne:8000/v1)"),
+              Argument.optional,
+            ),
+          },
+        }),
       ],
     }),
     Spec.make("auth", {
@@ -154,58 +164,58 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       globalFlags: ServerFlags,
       commands: [
         Spec.make("list", {
-          description: "list integrations and credentials",
+          description: "Lister les intégrations et identifiants enregistrés",
           params: {
             format: Flag.Literals("format", ["default", "json"]).pipe(
-              Flag.withDescription("Output format"),
+              Flag.withDescription("Format de sortie"),
               Flag.withDefault("default"),
             ),
           },
         }),
         Spec.make("login", {
-          description: "connect an integration",
+          description: "Connecter un fournisseur ou enregistrer une clé API",
           params: LoginParams,
         }),
         Spec.make("logout", {
-          description: "log out of a saved account",
+          description: "Supprimer un identifiant enregistré",
           params: {
             target: Argument.String("target").pipe(
-              Argument.withDescription("Integration ID or name"),
+              Argument.withDescription("ID ou nom de l'intégration"),
               Argument.optional,
             ),
             credential: Argument.String("credential").pipe(
-              Argument.withDescription("Credential ID or label (opens an account picker when omitted)"),
+              Argument.withDescription("ID ou libellé de l'identifiant"),
               Argument.optional,
             ),
           },
         }),
         Spec.make("export", {
-          description: "print stored credentials, including secrets, as JSON",
+          description: "Exporter les identifiants stockés au format JSON",
           params: {
             target: Argument.String("target").pipe(
-              Argument.withDescription("Integration ID or name (exports every integration when omitted)"),
+              Argument.withDescription("ID ou nom de l'intégration (toutes par défaut)"),
               Argument.optional,
             ),
           },
         }),
         Spec.make("import", {
-          description: "import credentials exported by auth export",
+          description: "Importer des identifiants exportés par auth export",
           params: {
             file: Argument.String("file").pipe(
-              Argument.withDescription("JSON file to import (reads stdin when omitted)"),
+              Argument.withDescription("Fichier JSON à importer (lit stdin si omis)"),
               Argument.optional,
             ),
           },
         }),
         Spec.make("switch", {
-          description: "switch the active account for an integration",
+          description: "Changer le compte actif d'une intégration",
           params: {
             target: Argument.String("target").pipe(
-              Argument.withDescription("Integration ID or name"),
+              Argument.withDescription("ID ou nom de l'intégration"),
               Argument.optional,
             ),
             credential: Argument.String("credential").pipe(
-              Argument.withDescription("Credential ID or label (opens an account picker when omitted)"),
+              Argument.withDescription("ID ou libellé de l'identifiant"),
               Argument.optional,
             ),
           },

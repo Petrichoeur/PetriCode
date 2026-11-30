@@ -227,6 +227,7 @@ export function normalize(input: unknown): Result {
     default_agent: Info.fields.default_agent,
     share: Info.fields.share,
     enterprise: Info.fields.enterprise,
+    network: Info.fields.network,
     username: Info.fields.username,
     timezone: Info.fields.timezone,
     automations: Info.fields.automations,

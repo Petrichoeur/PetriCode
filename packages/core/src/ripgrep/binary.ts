@@ -9,6 +9,7 @@ import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { httpClient } from "@opencode/util/effect/app-node-platform"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
+import { NetworkProxy } from "@opencode/util/network-proxy"
 import { which } from "../util/which.js"
 
 export namespace RipgrepBinary {
@@ -118,11 +119,40 @@ export namespace RipgrepBinary {
       return Service.of({
         filepath: yield* Effect.cached(
           Effect.gen(function* () {
-            const system = yield* Effect.sync(() => findExecutable(process.platform === "win32" ? "rg.exe" : "rg"))
+            const binaryName = process.platform === "win32" ? "rg.exe" : "rg"
+            const envOverride = process.env.PETRICODE_RIPGREP_PATH?.trim()
+            if (envOverride) {
+              const resolvedOverride = path.resolve(envOverride)
+              if (yield* fs.isFile(resolvedOverride).pipe(Effect.orDie)) return resolvedOverride
+              throw new Error(`PETRICODE_RIPGREP_PATH pointe vers un fichier introuvable : ${resolvedOverride}`)
+            }
+
+            const siblingCandidates = [
+              path.join(path.dirname(process.execPath), binaryName),
+              path.join(global.home, ".local", "bin", binaryName),
+              path.join("/etc/petricode/bin", binaryName),
+              path.join("/usr/local/bin", binaryName),
+              path.join("/usr/bin", binaryName),
+            ]
+            for (const candidate of siblingCandidates) {
+              if (yield* fs.isFile(candidate).pipe(Effect.orDie)) return candidate
+            }
+
+            const system = yield* Effect.sync(() => findExecutable(binaryName))
             if (system && (yield* fs.isFile(system).pipe(Effect.orDie))) return system
 
-            const target = path.join(global.bin, `rg${process.platform === "win32" ? ".exe" : ""}`)
+            const target = path.join(global.bin, binaryName)
             if (yield* fs.isFile(target).pipe(Effect.orDie)) return target
+
+            // PetriCode never downloads external binaries behind the user's back unless explicitly opted in.
+            if (NetworkProxy.isOffline() || process.env.PETRICODE_ALLOW_DOWNLOADS !== "1") {
+              throw new Error(
+                `ripgrep (${binaryName}) est introuvable en local. En environnement air-gapped ou restreint : ` +
+                  `installez le paquet système ripgrep, copiez ${binaryName} à côté du binaire petricode ou dans ${global.bin}, ` +
+                  `ou définissez PETRICODE_RIPGREP_PATH=/chemin/vers/${binaryName}. ` +
+                  `(Pour autoriser le téléchargement automatique depuis GitHub, définissez PETRICODE_ALLOW_DOWNLOADS=1.)`,
+              )
+            }
 
             const platformKey = `${process.arch}-${process.platform}` as keyof typeof PLATFORM
             const config = PLATFORM[platformKey]

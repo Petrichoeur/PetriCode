@@ -8,6 +8,7 @@ import { Global } from "./global.js"
 import { EffectFlock } from "./effect-flock.js"
 import { makeGlobalNode } from "./effect/app-node.js"
 import { filesystem } from "./effect/app-node-platform.js"
+import { NetworkProxy } from "./network-proxy.js"
 import { NpmConfig } from "./npm-config.js"
 
 export class InstallFailedError extends Schema.TaggedError<InstallFailedError>()("NpmInstallFailedError", {
@@ -298,6 +299,15 @@ const layer = Layer.effect(
       if (active && !update && (yield* afs.existsSafe(path.join(active, "node_modules", name)))) {
         return yield* metadata(active, name, path.join(active, "node_modules", name), target)
       }
+      if ((target?.type === "registry" || target?.type === "git") && NetworkProxy.isOffline()) {
+        return yield* new InstallFailedError({
+          add: [pkg],
+          dir,
+          cause: new Error(
+            `Mode hors-ligne actif (network.offline / PETRICODE_OFFLINE) : impossible de télécharger le paquet externe "${pkg}". Utilisez un plugin local dans .petricode/plugins/ ou pré-alimentez le cache.`,
+          ),
+        })
+      }
 
       yield* mkdir(dir)
       const startedAt = yield* Clock.currentTimeMillis
@@ -405,7 +415,7 @@ const layer = Layer.effect(
           dir: root,
           cause: new Error("Package checks only support registry and Git package specs"),
         })
-      if (!target.mutable) return false
+      if (!target.mutable || NetworkProxy.isOffline()) return false
       const generation = yield* current(root)
       const name = yield* installedName(pkg, generation ?? root, target)
       const installed = generation ? yield* installedRevision(generation, name, target) : undefined
@@ -446,7 +456,7 @@ const layer = Layer.effect(
 
     const follows = Effect.fn("Npm.follows")(function* (pkg: string) {
       const target = yield* Effect.promise(() => parse(pkg))
-      if (target?.type !== "git" || !target.ref) return target?.follows ?? false
+      if (target?.type !== "git" || !target.ref || NetworkProxy.isOffline()) return target?.follows ?? false
       const root = directory(pkg, target)
       // Only the remote knows whether a ref is a branch or a tag. pacote keeps the ref it resolved, and Git reuses the
       // refs the update check just listed for a few minutes, so this usually doesn't ask the remote again.

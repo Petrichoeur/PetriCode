@@ -25,8 +25,9 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/petricode`, `/etc/petricode`, `%ProgramData%\petricode`). */
+/** Platform system configuration directory (`/Library/Application Support/petricode`, `/etc/petricode`, `%ProgramData%\petricode`), overridable via `PETRICODE_SYSTEM_CONFIG_DIR`. */
 export function systemDirectory(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env) {
+  if (env.PETRICODE_SYSTEM_CONFIG_DIR) return AbsolutePath.make(path.resolve(env.PETRICODE_SYSTEM_CONFIG_DIR))
   if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/petricode")
   if (platform === "win32") return AbsolutePath.make(path.join(env.ProgramData || "C:\\ProgramData", "petricode"))
   return AbsolutePath.make("/etc/petricode")

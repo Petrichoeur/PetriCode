@@ -1,0 +1,71 @@
+// Exemple de configuration PetriCode pour environnement d'entreprise / air-gapped.
+// Copier vers :
+//   - Linux (utilisateur) : ~/.config/petricode/petricode.jsonc
+//   - Linux (système admin) : /etc/petricode/petricode.jsonc
+//   - macOS (système admin) : /Library/Application Support/petricode/petricode.jsonc
+//   - Windows (système admin) : %ProgramData%\petricode\petricode.jsonc
+{
+  "$schema": "https://petricode.local/schema/config.json",
+
+  // 1. Mode hors-ligne et réseau d'entreprise (les variables d'environnement
+  //    HTTPS_PROXY / HTTP_PROXY / NO_PROXY / NODE_EXTRA_CA_CERTS / PETRICODE_* sont aussi lues automatiquement).
+  "network": {
+    // Bloque toute tentative d'installation de paquets npm externes ou de téléchargement d'outils.
+    "offline": true,
+
+    // Proxy HTTP/HTTPS d'entreprise (optionnel si déjà défini dans HTTPS_PROXY / HTTP_PROXY).
+    // Mettre `false` pour forcer des connexions directes malgré les variables d'environnement.
+    // "proxy": "http://proxy.entreprise.interne:8080",
+
+    // Exceptions de proxy : hôtes locaux, domaines internes (.interne) et plages CIDR IPv4.
+    // 127.0.0.1, localhost et ::1 contournent toujours le proxy.
+    "noProxy": [
+      ".entreprise.interne",
+      "10.0.0.0/8",
+      "172.16.0.0/12",
+      "192.168.0.0/16"
+    ],
+
+    // Autorité de certification interne (PKI / TLS inspection / vLLM HTTPS interne),
+    // ajoutée aux certificats système (ou utilisez NODE_EXTRA_CA_CERTS / PETRICODE_CA_CERT).
+    // "caCert": "/etc/ssl/certs/ca-entreprise.pem",
+
+    // Désactiver uniquement en environnement de test isolé avec certificat auto-signé :
+    "tlsRejectUnauthorized": true
+  },
+
+  // 2. Fournisseur LLM local / interne (ex. serveur vLLM compatible OpenAI)
+  "providers": {
+    "vllm-interne": {
+      "name": "vLLM Entreprise",
+      "package": "@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "https://vllm.entreprise.interne:8000/v1",
+        "apiKey": "{env:VLLM_API_KEY}"
+      },
+      "models": {
+        "qwen3-coder-32b": {
+          "name": "Qwen3 Coder 32B (Interne)",
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+
+  "model": {
+    "providerID": "vllm-interne",
+    "modelID": "qwen3-coder-32b"
+  },
+
+  // 3. Recommandé en espace restreint sans accès Internet : limiter l'outil webfetch
+  //    aux domaines internes autorisés ou le désactiver via permissions.
+  "permissions": {
+    "webfetch": {
+      "https://docs.entreprise.interne/*": "allow",
+      "*": "ask"
+    }
+  }
+}
