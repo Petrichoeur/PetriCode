@@ -258,7 +258,7 @@ fi
 cp "$SCRIPT_DIR/petricode.enterprise.jsonc" "$CONFIG_DIR/petricode.enterprise.example.jsonc"
 
 json_escape() {
-  printf '%s' "$1" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/"/\\"/g'
+  printf '%s' "$1" | tr -d '\r\n' | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g'
 }
 
 TARGET_CONFIG="$CONFIG_DIR/petricode.json"
@@ -269,34 +269,34 @@ if [ ! -f "$TARGET_CONFIG" ] && [ ! -f "$CONFIG_DIR/petricode.jsonc" ]; then
   ESC_VLLM=$(json_escape "$VLLM_URL")
   ESC_MODEL=$(json_escape "$MODEL_ID")
   {
-    echo "{"
-    echo "  \\"network\\": {"
-    echo "    \\"offline\\": $OFFLINE_MODE,"
+    printf '{\n'
+    printf '  "network": {\n'
+    printf '    "offline": %s,\n' "$OFFLINE_MODE"
     if [ -n "$ESC_PROXY" ]; then
-      echo "    \\"proxy\\": \\"$ESC_PROXY\\","
+      printf '    "proxy": "%s",\n' "$ESC_PROXY"
     fi
     if [ -n "$ESC_NO_PROXY" ]; then
-      echo "    \\"noProxy\\": \\"$ESC_NO_PROXY\\","
+      printf '    "noProxy": "%s",\n' "$ESC_NO_PROXY"
     fi
     if [ -n "$ESC_CA_CERT" ]; then
-      echo "    \\"caCert\\": \\"$ESC_CA_CERT\\","
+      printf '    "caCert": "%s",\n' "$ESC_CA_CERT"
     fi
-    echo "    \\"tlsRejectUnauthorized\\": true"
+    printf '    "tlsRejectUnauthorized": true\n'
     if [ -n "$ESC_VLLM" ]; then
-      echo "  },"
-      echo "  \\"providers\\": {"
-      echo "    \\"vllm\\": {"
-      echo "      \\"name\\": \\"vLLM Entreprise\\","
-      echo "      \\"package\\": \\"@ai-sdk/openai-compatible\\","
-      echo "      \\"settings\\": { \\"baseURL\\": \\"$ESC_VLLM\\" },"
-      echo "      \\"models\\": { \\"$ESC_MODEL\\": { \\"name\\": \\"$ESC_MODEL\\" } }"
-      echo "    }"
-      echo "  },"
-      echo "  \\"model\\": { \\"providerID\\": \\"vllm\\", \\"model\\": \\"$ESC_MODEL\\" }"
+      printf '  },\n'
+      printf '  "providers": {\n'
+      printf '    "vllm": {\n'
+      printf '      "name": "vLLM Entreprise",\n'
+      printf '      "package": "@ai-sdk/openai-compatible",\n'
+      printf '      "settings": { "baseURL": "%s" },\n' "$ESC_VLLM"
+      printf '      "models": { "%s": { "name": "%s" } }\n' "$ESC_MODEL" "$ESC_MODEL"
+      printf '    }\n'
+      printf '  },\n'
+      printf '  "model": { "providerID": "vllm", "model": "%s" }\n' "$ESC_MODEL"
     else
-      echo "  }"
+      printf '  }\n'
     fi
-    echo "}"
+    printf '}\n'
   } > "$TARGET_CONFIG"
   chmod 600 "$TARGET_CONFIG"
   echo "✔ Configuration générée : $TARGET_CONFIG"
