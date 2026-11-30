@@ -19,6 +19,7 @@ import { AbsolutePath } from "./schema.js"
 import { ConfigVariable } from "./config/variable.js"
 import { ConfigNormalize } from "./config/normalize.js"
 import { ConfigDiscovery } from "./config/discovery.js"
+import { ConfigTrust } from "./config/trust.js"
 import { ConfigWatch } from "./config/watch.js"
 import { ConfigIntegration } from "./config/integration.js"
 import { ConfigManaged } from "./config/managed.js"
@@ -196,14 +197,33 @@ export const layer = (options?: Options) =>
         })
       })
 
-      const loadFile = Effect.fnUntraced(function* (filepath: string, references: Set<string>) {
+      const loadFile = Effect.fnUntraced(function* (
+        filepath: string,
+        references: Set<string>,
+        projectPolicy?: { readonly allowedRoot: string; readonly trusted: boolean },
+      ) {
         const text = yield* fs.readFileStringSafe(filepath)
         if (text === undefined) return
         references.add(filepath)
-        const substituted = yield* ConfigVariable.substitute({ type: "path", path: filepath, text, references })
-        const info = yield* parseInfo(substituted, filepath)
-        if (!info) return
-        return new Document({ type: "document", path: AbsolutePath.make(filepath), info })
+        const substituted = yield* ConfigVariable.substitute({
+          type: "path",
+          path: filepath,
+          text,
+          allowedRoot: projectPolicy?.allowedRoot,
+          references,
+        })
+        const raw = yield* parseInfo(substituted, filepath)
+        if (!raw) return
+        if (!projectPolicy) return new Document({ type: "document", path: AbsolutePath.make(filepath), info: raw })
+        const sanitized = ConfigTrust.sanitizeProjectInfo(raw, projectPolicy.trusted)
+        if (sanitized.stripped.length > 0) {
+          yield* Effect.logWarning("stripped restricted keys from project config", {
+            source: filepath,
+            trusted: projectPolicy.trusted,
+            stripped: sanitized.stripped,
+          })
+        }
+        return new Document({ type: "document", path: AbsolutePath.make(filepath), info: sanitized.info })
       })
 
       const loadWellknownEntry = Effect.fnUntraced(function* (entry: WellKnown.Entry, references: Set<string>) {
@@ -290,10 +310,14 @@ export const layer = (options?: Options) =>
         return info ? [new Document({ type: "document", path: plist, info })] : []
       })
 
-      const loadDirectory = Effect.fnUntraced(function* (directory: AbsolutePath, references: Set<string>) {
+      const loadDirectory = Effect.fnUntraced(function* (
+        directory: AbsolutePath,
+        references: Set<string>,
+        projectPolicy?: { readonly allowedRoot: string; readonly trusted: boolean },
+      ) {
         return [
           ...(yield* Effect.forEach(ConfigDiscovery.names, (file) =>
-            loadFile(path.join(directory, file), references),
+            loadFile(path.join(directory, file), references, projectPolicy),
           ).pipe(Effect.map((configs) => configs.filter((config): config is Document => config !== undefined)))),
           new Directory({ type: "directory", path: directory }),
         ]
@@ -301,7 +325,13 @@ export const layer = (options?: Options) =>
 
       const load = Effect.fn("Config.load")(function* (sources: ConfigDiscovery.Sources) {
         const references = new Set<string>()
-        const direct = yield* Effect.forEach(sources.direct, (filepath) => loadFile(filepath, references)).pipe(
+        const projectTrusted = ConfigTrust.isTrusted(location.directory, {
+          stateDir: globalService.state,
+          configDir: globalService.config,
+        })
+        const direct = yield* Effect.forEach(sources.direct, (filepath) =>
+          loadFile(filepath, references, { allowedRoot: path.dirname(filepath), trusted: projectTrusted }),
+        ).pipe(
           Effect.orDie,
           Effect.map((entries) => entries.filter((entry): entry is Document => entry !== undefined)),
         )
@@ -361,7 +391,11 @@ export const layer = (options?: Options) =>
           : []
         const projectSupplementary = yield* Effect.forEach(
           sources.project.filter((root) => root.present),
-          (root) => loadDirectory(root.path, references),
+          (root) =>
+            loadDirectory(root.path, references, {
+              allowedRoot: path.dirname(root.path),
+              trusted: projectTrusted,
+            }),
         ).pipe(
           Effect.orDie,
           Effect.map((entries) => entries.flat()),

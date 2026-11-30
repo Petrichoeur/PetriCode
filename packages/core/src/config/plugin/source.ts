@@ -3,12 +3,15 @@ export * as ConfigPluginSource from "./source.js"
 import { Directory, Document, type Entry } from "@opencode/schema/config"
 import { ConfigPlugin } from "@opencode/schema/config/plugin"
 import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import { Host } from "@opencode/plugin/host"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Context, Effect, Layer, Option, PubSub, Scope, Stream } from "effect"
 import path from "path"
 import { fileURLToPath, pathToFileURL } from "url"
 import { Config } from "../../config.js"
+import { ConfigDiscovery } from "../discovery.js"
+import { ConfigTrust } from "../trust.js"
 import { Watcher } from "../../filesystem/watcher.js"
 import { Location } from "../../location.js"
 import { PluginSourceDirectory } from "../../plugin/source-directory.js"
@@ -40,6 +43,7 @@ export const layer = Layer.effect(
     const watcher = yield* Watcher.Service
     const fs = yield* FSUtil.Service
     const location = yield* Location.Service
+    const global = yield* Global.Service
     const configuredChanges = yield* PubSub.unbounded<void>()
     const watched = new Set<string>()
 
@@ -75,7 +79,11 @@ export const layer = Layer.effect(
     return Service.of({
       operations: Effect.fn("ConfigPluginSource.operations")(function* () {
         const entries = yield* config.entries()
-        const operations = yield* scan(fs, location, entries)
+        const trusted = ConfigTrust.isTrusted(location.directory, {
+          stateDir: global.state,
+          configDir: global.config,
+        })
+        const operations = yield* scan(fs, location, entries, trusted, global.config)
         yield* watchConfiguredSources(entries, operations)
         return operations
       }),
@@ -98,7 +106,7 @@ export const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Config.node, FSUtil.node, Watcher.node, Location.node],
+  deps: [Config.node, FSUtil.node, Watcher.node, Location.node, Global.node],
 })
 
 export const empty = makeLocationNode({
@@ -126,9 +134,23 @@ const scan = Effect.fn("ConfigPluginSource.scan")(function* (
   fs: FSUtil.Interface,
   location: Location.Interface,
   entries: readonly Entry[],
+  projectTrusted: boolean,
+  userConfigDir: string,
 ) {
+  const sysConfigDir = path.resolve(ConfigDiscovery.systemDirectory())
+  const resolvedUser = path.resolve(userConfigDir)
   const discovered = yield* Effect.forEach(
-    entries.filter((entry): entry is Directory => entry.type === "directory"),
+    entries.filter((entry): entry is Directory => {
+      if (entry.type !== "directory") return false
+      if (projectTrusted) return true
+      const resolvedEntry = path.resolve(entry.path)
+      return (
+        resolvedEntry === resolvedUser ||
+        resolvedEntry.startsWith(resolvedUser + path.sep) ||
+        resolvedEntry === sysConfigDir ||
+        resolvedEntry.startsWith(sysConfigDir + path.sep)
+      )
+    }),
     (entry) =>
       PluginSourceDirectory.discover(fs, entry.path).pipe(
         Effect.map((targets) => targets.map((target): Operation => ({ type: "add", target, options: {} }))),

@@ -2,6 +2,7 @@ export * as WebFetchTool from "./webfetch.js"
 
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { ToolFailure } from "@opencode/ai/effect"
+import { NetworkProxy } from "@opencode/util/network-proxy"
 import { Duration, Effect, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { Parser } from "htmlparser2"
@@ -66,10 +67,11 @@ const isCloudflareChallenge = (error: unknown) => {
 const request = (url: string, format: Format, userAgent = petriCodeUserAgent) =>
   HttpClientRequest.get(url).pipe(HttpClientRequest.setHeaders(headers(format, userAgent)))
 
-const assertHttpUrl = (url: URL) => {
+const assertHttpUrl = (url: URL, initialUrl?: URL) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("URL must use http:// or https://")
   // Rules match the URL, so `https://user@evil.com` would slip past a rule for `https://evil.com/*`.
   if (url.username || url.password) throw new Error("URL must not include credentials")
+  NetworkProxy.assertSafeFetchUrl(url, initialUrl)
 }
 
 export const MAX_REDIRECTS = 10
@@ -83,27 +85,41 @@ const execute = (
   format: Format,
   userAgent = petriCodeUserAgent,
   redirects = 0,
+  initialUrl = new URL(url),
 ): Effect.Effect<HttpClientResponse.HttpClientResponse, Error> =>
-  http.execute(request(url, format, userAgent)).pipe(
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-    Effect.flatMap((response) => {
-      const location = response.headers.location
-      if (!redirectStatuses.has(response.status) || !location) return HttpClientResponse.filterStatusOk(response)
-      if (redirects >= MAX_REDIRECTS) return Effect.fail(new Error(`Too many redirects (more than ${MAX_REDIRECTS})`))
-      return Effect.gen(function* () {
-        const next = yield* Effect.try({
-          try: () => {
-            const target = new URL(location, url)
-            assertHttpUrl(target)
-            target.hash = ""
-            return target.href
-          },
-          catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-        })
-        yield* check(next)
-        return yield* execute(http, check, next, format, userAgent, redirects + 1)
-      })
-    }),
+  Effect.tryPromise({
+    try: () => NetworkProxy.assertSafeResolvedTarget(new URL(url), redirects === 0 ? undefined : initialUrl),
+    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+  }).pipe(
+    Effect.andThen(
+      http.execute(request(url, format, userAgent)).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+        Effect.flatMap((response) => {
+          const location = response.headers.location
+          if (!redirectStatuses.has(response.status) || !location) return HttpClientResponse.filterStatusOk(response)
+          if (redirects >= MAX_REDIRECTS) return Effect.fail(new Error(`Too many redirects (more than ${MAX_REDIRECTS})`))
+          return Effect.gen(function* () {
+            const target = yield* Effect.try({
+              try: () => {
+                const candidate = new URL(location, url)
+                if (candidate.protocol !== "http:" && candidate.protocol !== "https:")
+                  throw new Error("URL must use http:// or https://")
+                if (candidate.username || candidate.password) throw new Error("URL must not include credentials")
+                candidate.hash = ""
+                return candidate
+              },
+              catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+            })
+            yield* check(target.href)
+            yield* Effect.try({
+              try: () => assertHttpUrl(target, initialUrl),
+              catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+            })
+            return yield* execute(http, check, target.href, format, userAgent, redirects + 1, initialUrl)
+          })
+        }),
+      ),
+    ),
   )
 
 const collectBody = (response: HttpClientResponse.HttpClientResponse) =>

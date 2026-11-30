@@ -96,7 +96,7 @@ Voir aussi le modèle annoté [examples/petricode.enterprise.jsonc](./examples/p
 
   "model": {
     "providerID": "vllm-interne",
-    "modelID": "Qwen/Qwen2.5-Coder-32B-Instruct"
+    "model": "Qwen/Qwen2.5-Coder-32B-Instruct"
   },
 
   "providers": {

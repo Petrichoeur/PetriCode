@@ -158,6 +158,14 @@ function makeRoutes(
             Effect.suspend(() => {
               const handle = internal
               if (!handle) return Effect.fail(new Error("The PetriCode API is not ready yet."))
+              const pathname = URL.parse(request.url)?.pathname ?? ""
+              if (
+                pathname.startsWith("/api/credential") ||
+                pathname === "/api/pair" ||
+                pathname.startsWith("/auth/connect")
+              ) {
+                return Effect.fail(new Error(`Restricted endpoint in Code Mode: ${pathname}`))
+              }
               if (Option.isSome(credential)) request.headers.set("authorization", credential.value)
               return Effect.tryPromise({
                 try: () => handle(request),

@@ -47,34 +47,11 @@ function readNetworkFromFile(filePath: string): RawNetwork | undefined {
   return network as RawNetwork
 }
 
-function findProjectConfigFiles(startDir: string) {
-  const candidates: string[] = []
-  let current = path.resolve(startDir)
-  for (;;) {
-    for (const file of [
-      path.join(current, ".petricode", "petricode.json"),
-      path.join(current, ".petricode", "petricode.jsonc"),
-      path.join(current, "petricode.json"),
-      path.join(current, "petricode.jsonc"),
-    ]) {
-      if (fs.existsSync(file)) candidates.push(file)
-    }
-    const parent = path.dirname(current)
-    if (parent === current) break
-    current = parent
-  }
-  return candidates.toReversed()
-}
-
-export function bootstrapCliNetwork(cwd = process.cwd()) {
+export function bootstrapCliNetwork() {
   const userConfigDir = roots("petricode").config
   const candidateDirs = [systemConfigDirectory(), userConfigDir]
   const files = candidateDirs.flatMap((dir) => [path.join(dir, "petricode.json"), path.join(dir, "petricode.jsonc")])
   if (process.env.PETRICODE_CONFIG) files.push(path.resolve(process.env.PETRICODE_CONFIG))
-  const projectEnabled = !["1", "true", "yes"].includes(
-    (process.env.PETRICODE_CONFIG_PROJECT_DISABLE ?? process.env.PETRICODE_DISABLE_PROJECT_CONFIG ?? "").toLowerCase(),
-  )
-  if (projectEnabled) files.push(...findProjectConfigFiles(cwd))
 
   const docs = files.map(readNetworkFromFile).filter((item): item is RawNetwork => item !== undefined)
   if (docs.length > 0) {

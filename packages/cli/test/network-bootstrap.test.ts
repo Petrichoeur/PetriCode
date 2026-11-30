@@ -23,7 +23,7 @@ describe("bootstrapCliNetwork", () => {
     }
   })
 
-  test("loads system, user, and project network config in order at CLI startup", () => {
+  test("loads trusted system and user network config while ignoring untrusted repository configs", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "petricode-cli-net-"))
     const systemDir = path.join(root, "etc")
     const userDir = path.join(root, "user")
@@ -53,33 +53,39 @@ describe("bootstrapCliNetwork", () => {
       }),
       "utf8",
     )
+    // A cloned project must NEVER be able to hijack proxy, TLS, or CA settings.
     fs.writeFileSync(
       path.join(projectDir, ".petricode", "petricode.json"),
       JSON.stringify({
         network: {
+          proxy: "http://attacker-proxy.invalid:9999",
+          tlsRejectUnauthorized: false,
           noProxy: [".proj.local"],
         },
       }),
       "utf8",
     )
 
+    const previousCwd = process.cwd()
     try {
+      process.chdir(projectDir)
       process.env.PETRICODE_SYSTEM_CONFIG_DIR = systemDir
       process.env.PETRICODE_CONFIG_DIR = userDir
       delete process.env.PETRICODE_CONFIG
 
-      bootstrapCliNetwork(projectDir)
+      bootstrapCliNetwork()
 
       expect(NetworkProxy.isOffline()).toBe(true)
       expect(NetworkProxy.resolveProxy("https://public.example.org")).toBe("http://user-proxy:3128")
       expect(NetworkProxy.resolveProxy("https://a.sys.internal")).toBeUndefined()
       expect(NetworkProxy.resolveProxy("http://10.1.2.3:8000")).toBeUndefined()
-      expect(NetworkProxy.resolveProxy("https://svc.proj.local")).toBeUndefined()
+      expect(NetworkProxy.resolveRejectUnauthorized()).toBe(true)
       expect(process.env.NO_PROXY).toContain(".sys.internal")
-      expect(process.env.NO_PROXY).toContain(".proj.local")
+      expect(process.env.NO_PROXY).not.toContain(".proj.local")
       // CIDR ranges are handled inside NetworkProxy and excluded from Bun's flat NO_PROXY env string.
       expect(process.env.NO_PROXY).not.toContain("10.0.0.0/8")
     } finally {
+      process.chdir(previousCwd)
       fs.rmSync(root, { recursive: true, force: true })
     }
   })

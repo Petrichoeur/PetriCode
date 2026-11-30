@@ -39,11 +39,11 @@ it.live("rejects API navigations and calls from other sites while other clients 
     expect(yield* status("/api/path", navigate("cross-site"))).toBe(403)
     expect(yield* status("/api/path", navigate("cross-site"), "POST")).toBe(403)
 
-    // Calls from other sites need an allowed origin; media elements send none.
+    // Calls from other sites are rejected unless explicitly listed in --cors; media elements send none.
     const cors = (origin: string) => ({ "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors", origin })
-    expect(yield* status(read, cors("https://app.opencode.ai"))).toBe(200)
-    expect(yield* status(read, cors("oc://renderer"))).toBe(200)
-    expect(yield* status(read, cors("http://localhost:3000"))).toBe(200)
+    expect(yield* status(read, cors("https://app.opencode.ai"))).toBe(403)
+    expect(yield* status(read, cors("oc://renderer"))).toBe(403)
+    expect(yield* status(read, cors("http://localhost:3000"))).toBe(403)
     expect(yield* status(read, cors("https://example.com"))).toBe(403)
     expect(yield* status("/api/path", cors("null"), "POST")).toBe(403)
     expect(
@@ -57,7 +57,7 @@ it.live("rejects API navigations and calls from other sites while other clients 
       yield* status(read, { "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "video" }),
     ).toBe(200)
 
-    // Pairing links and artifact pages are opened from elsewhere on purpose.
+    // Pairing endpoints are disabled in PetriCode.
     expect(yield* status("/auth/connect/expired", { ...navigate("cross-site"), accept: "text/html" })).toBe(401)
     const artifact = new URL("/api/experimental/artifacts/art_missing/view/", server.base)
     artifact.searchParams.set("location[directory]", tmp.path)

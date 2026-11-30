@@ -538,6 +538,28 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "Recharger la configuration",
       globalFlags: ServerFlags,
     }),
+    Spec.make("trust", {
+      description: "Approuver un répertoire projet (autorise plugins, MCP et permissions projet)",
+      params: {
+        directory: Argument.String("directory").pipe(
+          Argument.withDescription("Répertoire projet (dossier courant par défaut)"),
+          Argument.optional,
+        ),
+        list: Flag.Boolean("list").pipe(
+          Flag.withDescription("Lister les répertoires approuvés"),
+          Flag.withDefault(false),
+        ),
+      },
+    }),
+    Spec.make("untrust", {
+      description: "Retirer l'approbation d'un répertoire projet",
+      params: {
+        directory: Argument.String("directory").pipe(
+          Argument.withDescription("Répertoire projet (dossier courant par défaut)"),
+          Argument.optional,
+        ),
+      },
+    }),
     Spec.make("serve", {
       description: "Démarrer le serveur HTTP/API v2",
       params: {

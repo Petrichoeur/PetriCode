@@ -34,6 +34,7 @@ const environment = {
   PETRICODE_CONFIG_DIR: path.join(home, ".config", "petricode"),
   PETRICODE_CONFIG: undefined,
   PETRICODE_CONFIG_CONTENT: undefined,
+  PETRICODE_TRUST_PROJECT: process.env.PETRICODE_TRUST_PROJECT ?? "1",
   TMPDIR: temporary,
   ...(process.platform === "win32" ? { USERPROFILE: home, TMP: temporary, TEMP: temporary } : {}),
 }

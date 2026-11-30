@@ -44,6 +44,13 @@ const fetch = (input: string | URL, given: Init = {}) =>
     if (parsed?.username || parsed?.password)
       return yield* Effect.fail(new TypeError("fetch cannot be used with credentials in the URL."))
     if (parsed?.protocol === "opencode:") return yield* fetchOpencode(url, init)
+    if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+      return yield* Effect.fail(new Error("fetch only supports http://, https://, or opencode:// URLs."))
+    }
+    yield* Effect.try({
+      try: () => NetworkProxy.assertSafeFetchUrl(parsed),
+      catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+    })
     const execution = yield* CodeModeExecution.Service
     const permission = yield* Permission.Service
     const source = { type: "tool" as const, messageID: execution.messageID, id: execution.id }
@@ -75,9 +82,14 @@ const fetch = (input: string | URL, given: Init = {}) =>
         source,
       })
     const signal = AbortSignal.any([execution.signal, AbortSignal.timeout(TIMEOUT_MS)])
+    const initialUrl = new URL(url)
     let target = url
     let request = init
     for (let redirects = 0; ; redirects++) {
+      yield* Effect.tryPromise({
+        try: () => NetworkProxy.assertSafeResolvedTarget(new URL(target), redirects === 0 ? undefined : initialUrl),
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      })
       const response = yield* Effect.tryPromise({
         try: () => enterpriseFetch(target, { ...request, redirect: "manual", signal }),
         catch: (error) => error,
@@ -93,6 +105,10 @@ const fetch = (input: string | URL, given: Init = {}) =>
         return yield* Effect.fail(new Error(`fetch cannot follow a redirect to ${next.protocol} URLs.`))
       if (next.username || next.password)
         return yield* Effect.fail(new Error("fetch cannot follow a redirect with credentials in the URL."))
+      yield* Effect.try({
+        try: () => NetworkProxy.assertSafeFetchUrl(next, initialUrl),
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      })
       next.hash = ""
       yield* check(next.href)
       request = redirected(request, response.status, target, next)

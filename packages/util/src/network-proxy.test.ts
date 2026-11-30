@@ -122,4 +122,18 @@ describe("NetworkProxy", () => {
       { url: "http://127.0.0.1:49474/api/health", proxy: undefined },
     ])
   })
+
+  test("blocks SSRF to cloud metadata, link-local, mapped IPv6, and external-to-private redirects", () => {
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://169.254.169.254/latest/meta-data/"))).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://[::ffff:169.254.169.254]/"))).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://[::ffff:a9fe:a9fe]/"))).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://metadata.google.internal/computeMetadata/v1/"))).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://[fe80::1]/"))).toThrow()
+
+    const externalOrigin = new URL("https://public.example.org/start")
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://127.0.0.1:49474/api/info"), externalOrigin)).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://localhost:8000/v1"), externalOrigin)).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("http://10.0.0.5:8000/v1"), externalOrigin)).toThrow()
+    expect(() => NetworkProxy.assertSafeFetchUrl(new URL("https://other.example.org/next"), externalOrigin)).not.toThrow()
+  })
 })

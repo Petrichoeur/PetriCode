@@ -1,6 +1,8 @@
 export * as NetworkProxy from "./network-proxy.js"
 
+import dns from "node:dns/promises"
 import { existsSync, readFileSync } from "node:fs"
+import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import tls from "node:tls"
@@ -401,5 +403,115 @@ export function diagnostics(
     noProxy: mergedNoProxyEntries(settings, env),
     caSources,
     tlsRejectUnauthorized: resolveRejectUnauthorized(settings, env),
+  }
+}
+
+const METADATA_HOSTS = new Set([
+  "metadata.google.internal",
+  "metadata.goog",
+  "metadata.azure.internal",
+  "instance-data",
+])
+
+function extractMappedIpv4(ip: string): string | undefined {
+  const lower = normalizeHost(ip)
+  if (!lower.startsWith("::ffff:")) return undefined
+  const tail = lower.slice("::ffff:".length)
+  if (parseIpv4(tail) !== undefined) return tail
+  const hex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(tail)
+  if (!hex) return undefined
+  const hi = Number.parseInt(hex[1], 16)
+  const lo = Number.parseInt(hex[2], 16)
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`
+}
+
+export function isForbiddenMetadataAddress(ip: string): boolean {
+  const normalized = normalizeHost(ip)
+  const ipv4Text = extractMappedIpv4(normalized) ?? normalized
+  const ipv4 = parseIpv4(ipv4Text)
+  if (ipv4 !== undefined) {
+    return (
+      matchesIpv4Cidr(ipv4, "0.0.0.0/8") ||
+      matchesIpv4Cidr(ipv4, "169.254.0.0/16") ||
+      matchesIpv4Cidr(ipv4, "224.0.0.0/4") ||
+      matchesIpv4Cidr(ipv4, "240.0.0.0/4")
+    )
+  }
+  return (
+    normalized === "::" ||
+    normalized === "0:0:0:0:0:0:0:0" ||
+    normalized.startsWith("fe80:") ||
+    normalized.startsWith("fe9") ||
+    normalized.startsWith("fea") ||
+    normalized.startsWith("feb") ||
+    normalized.startsWith("ff") ||
+    normalized === "fd00:ec2::254"
+  )
+}
+
+export function isInternalOrPrivateIp(ip: string): boolean {
+  if (isForbiddenMetadataAddress(ip)) return true
+  const normalized = normalizeHost(ip)
+  const ipv4Text = extractMappedIpv4(normalized) ?? normalized
+  const ipv4 = parseIpv4(ipv4Text)
+  if (ipv4 !== undefined) {
+    return (
+      matchesIpv4Cidr(ipv4, "127.0.0.0/8") ||
+      matchesIpv4Cidr(ipv4, "10.0.0.0/8") ||
+      matchesIpv4Cidr(ipv4, "172.16.0.0/12") ||
+      matchesIpv4Cidr(ipv4, "192.168.0.0/16") ||
+      matchesIpv4Cidr(ipv4, "100.64.0.0/10")
+    )
+  }
+  return (
+    normalized === "::1" ||
+    normalized === "0:0:0:0:0:0:0:1" ||
+    normalized.startsWith("fc") ||
+    normalized.startsWith("fd")
+  )
+}
+
+function isHostInternalOrigin(url: URL): boolean {
+  const host = normalizeHost(url.hostname)
+  if (isLoopbackHost(host) || host.endsWith(".internal") || host.endsWith(".local")) return true
+  if (net.isIP(host)) return isInternalOrPrivateIp(host)
+  return false
+}
+
+export function assertSafeFetchUrl(target: URL, initialUrl?: URL) {
+  const host = normalizeHost(target.hostname)
+  if (METADATA_HOSTS.has(host)) {
+    throw new Error(`Blocked SSRF attempt to reserved metadata host: ${target.hostname}`)
+  }
+  if (net.isIP(host) && isForbiddenMetadataAddress(host)) {
+    throw new Error(`Blocked SSRF attempt to reserved network address: ${target.hostname}`)
+  }
+  if (initialUrl && !isHostInternalOrigin(initialUrl) && isHostInternalOrigin(target)) {
+    throw new Error(`Blocked redirect from external URL to private/internal host: ${target.hostname}`)
+  }
+}
+
+export async function assertSafeResolvedTarget(target: URL, initialUrl?: URL) {
+  assertSafeFetchUrl(target, initialUrl)
+  if (resolveProxy(target)) return
+  const host = normalizeHost(target.hostname)
+  if (net.isIP(host)) return
+  if (isLoopbackHost(host)) return
+
+  let records: readonly { readonly address: string }[]
+  try {
+    records = await dns.lookup(host, { all: true })
+  } catch {
+    return
+  }
+
+  const fromExternal = initialUrl ? !isHostInternalOrigin(initialUrl) : !isHostInternalOrigin(target)
+  for (const record of records) {
+    if (isForbiddenMetadataAddress(record.address)) {
+      throw new Error(`Blocked DNS resolution to reserved network address: ${record.address}`)
+    }
+    if (fromExternal && isInternalOrPrivateIp(record.address)) {
+      throw new Error(`Blocked DNS rebinding to private/loopback address: ${record.address}`)
+    }
   }
 }

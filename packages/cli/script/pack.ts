@@ -257,38 +257,48 @@ fi
 
 cp "$SCRIPT_DIR/petricode.enterprise.jsonc" "$CONFIG_DIR/petricode.enterprise.example.jsonc"
 
+json_escape() {
+  printf '%s' "$1" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
 TARGET_CONFIG="$CONFIG_DIR/petricode.json"
 if [ ! -f "$TARGET_CONFIG" ] && [ ! -f "$CONFIG_DIR/petricode.jsonc" ]; then
+  ESC_PROXY=$(json_escape "$PROXY_URL")
+  ESC_NO_PROXY=$(json_escape "$NO_PROXY_LIST")
+  ESC_CA_CERT=$(json_escape "$CA_CERT")
+  ESC_VLLM=$(json_escape "$VLLM_URL")
+  ESC_MODEL=$(json_escape "$MODEL_ID")
   {
     echo "{"
     echo "  \\"network\\": {"
     echo "    \\"offline\\": $OFFLINE_MODE,"
-    if [ -n "$PROXY_URL" ]; then
-      echo "    \\"proxy\\": \\"$PROXY_URL\\","
+    if [ -n "$ESC_PROXY" ]; then
+      echo "    \\"proxy\\": \\"$ESC_PROXY\\","
     fi
-    if [ -n "$NO_PROXY_LIST" ]; then
-      echo "    \\"noProxy\\": \\"$NO_PROXY_LIST\\","
+    if [ -n "$ESC_NO_PROXY" ]; then
+      echo "    \\"noProxy\\": \\"$ESC_NO_PROXY\\","
     fi
-    if [ -n "$CA_CERT" ]; then
-      echo "    \\"caCert\\": \\"$CA_CERT\\","
+    if [ -n "$ESC_CA_CERT" ]; then
+      echo "    \\"caCert\\": \\"$ESC_CA_CERT\\","
     fi
     echo "    \\"tlsRejectUnauthorized\\": true"
-    if [ -n "$VLLM_URL" ]; then
+    if [ -n "$ESC_VLLM" ]; then
       echo "  },"
       echo "  \\"providers\\": {"
       echo "    \\"vllm\\": {"
       echo "      \\"name\\": \\"vLLM Entreprise\\","
       echo "      \\"package\\": \\"@ai-sdk/openai-compatible\\","
-      echo "      \\"settings\\": { \\"baseURL\\": \\"$VLLM_URL\\" },"
-      echo "      \\"models\\": { \\"$MODEL_ID\\": { \\"name\\": \\"$MODEL_ID\\" } }"
+      echo "      \\"settings\\": { \\"baseURL\\": \\"$ESC_VLLM\\" },"
+      echo "      \\"models\\": { \\"$ESC_MODEL\\": { \\"name\\": \\"$ESC_MODEL\\" } }"
       echo "    }"
       echo "  },"
-      echo "  \\"model\\": { \\"providerID\\": \\"vllm\\", \\"modelID\\": \\"$MODEL_ID\\" }"
+      echo "  \\"model\\": { \\"providerID\\": \\"vllm\\", \\"model\\": \\"$ESC_MODEL\\" }"
     else
       echo "  }"
     fi
     echo "}"
   } > "$TARGET_CONFIG"
+  chmod 600 "$TARGET_CONFIG"
   echo "✔ Configuration générée : $TARGET_CONFIG"
 else
   echo "ℹ Configuration existante conservée dans $CONFIG_DIR"
@@ -361,7 +371,7 @@ if (-not (Test-Path $TargetConfig)) {
         models = @{ $ModelId = @{ name = $ModelId } }
       }
     }
-    $cfg.model = @{ providerID = "vllm"; modelID = $ModelId }
+    $cfg.model = @{ providerID = "vllm"; model = $ModelId }
   }
   $cfg | ConvertTo-Json -Depth 8 | Set-Content -Path $TargetConfig -Encoding UTF8
   Write-Host "Configuration générée : $TargetConfig"

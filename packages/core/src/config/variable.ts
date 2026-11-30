@@ -20,6 +20,8 @@ type ParseSource =
 type SubstituteInput = ParseSource & {
   text: string
   env?: Record<string, string>
+  /** When set (e.g. for repository configs), `{file:...}` targets must resolve inside this directory. */
+  allowedRoot?: string
   /** Collects the resolved path of every {file:path} the text reads. */
   references?: Set<string>
 }
@@ -62,6 +64,20 @@ const substituteFiles = Effect.fnUntraced(function* (input: SubstituteInput, tex
     const filePath = token.slice("{file:".length, -1)
     const expandedPath = filePath.startsWith("~/") ? path.join(os.homedir(), filePath.slice(2)) : filePath
     const resolvedPath = path.resolve(configDir, expandedPath)
+    if (input.allowedRoot) {
+      const root = yield* fs.resolve(input.allowedRoot)
+      const target = yield* fs.resolve(resolvedPath)
+      if (!FSUtil.contains(root, target)) {
+        yield* Effect.logWarning("config file reference blocked outside project root", {
+          source: configSource,
+          reference: token,
+          path: target,
+          allowedRoot: root,
+        })
+        cursor = index + token.length
+        continue
+      }
+    }
     input.references?.add(resolvedPath)
     // Like a missing {env:VAR}, a missing or unreadable file substitutes empty so one stale secret
     // reference cannot take down every Location that loads this config.

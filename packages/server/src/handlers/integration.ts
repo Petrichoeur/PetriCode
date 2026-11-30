@@ -9,7 +9,6 @@ import {
   InvalidRequestError,
 } from "@opencode/protocol/errors"
 import { response } from "../location"
-import { WellKnown } from "@opencode/core/wellknown"
 import { Config } from "@opencode/core/config"
 import { ManagedPolicy } from "@opencode/core/managed-policy"
 
@@ -85,20 +84,11 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
       )
       .handle(
         "integration.wellknown.add",
-        Effect.fn(function* (ctx) {
-          const wellknown = yield* WellKnown.Service
-          const integration = yield* Integration.Service
-          // Well-known sources are integrations keyed by their origin as entered.
-          yield* requireConnectable(Integration.ID.make(ctx.payload.url.replace(/\/+$/, "")))
-          yield* wellknown
-            .add(ctx.payload.url)
-            .pipe(
-              Effect.mapError(
-                (error) => new InvalidRequestError({ message: error.message, kind: "well_known_discovery" }),
-              ),
-            )
-          yield* integration.reload()
-          return HttpApiSchema.NoContent.make()
+        Effect.fn(function* () {
+          return yield* new InvalidRequestError({
+            message: "Remote .well-known discovery is disabled in PetriCode",
+            kind: "well_known_discovery",
+          })
         }),
       )
       .handle(

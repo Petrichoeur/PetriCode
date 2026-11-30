@@ -1,19 +1,13 @@
 import { hostname } from "node:os"
-import { Duration, Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { PersistentPty } from "@opencode/core/persistent-pty"
 import { UnauthorizedError } from "@opencode/protocol/errors"
 import { Api } from "../api"
-import { ServerAuth } from "../auth"
 import { ServerInfo } from "../server-info"
-import { ServerPairing } from "../pairing"
 
 export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handlers) =>
   Effect.gen(function* () {
-    const pairing = yield* ServerPairing.Service
-    const auth = yield* ServerAuth.Config
-
     return handlers
       .handle("server.info", () =>
         Effect.gen(function* () {
@@ -28,27 +22,11 @@ export const ServerHandler = HttpApiBuilder.group(Api, "server.server", (handler
           }
         }),
       )
-      .handle("server.pair", () => pairing.issue())
+      .handle("server.pair", () => Effect.fail(new UnauthorizedError({ message: "Remote pairing is disabled in PetriCode" })))
       .handle(
         "server.connect",
-        Effect.fn(function* (ctx) {
-          const request = yield* HttpServerRequest.HttpServerRequest
-          // Browser navigations ask for HTML; everything else is an API client that wants the token.
-          const browser = request.headers.accept?.includes("text/html") === true
-          const token = (yield* pairing.consume(ctx.params.code)) ? ServerAuth.issueSession(auth) : undefined
-          if (token === undefined) {
-            if (!browser) return yield* new UnauthorizedError({ message: "Pairing link expired or already used" })
-            return HttpServerResponse.text("Remote pairing is disabled in PetriCode.", { status: 401 })
-          }
-          if (!browser) return { token }
-          return HttpServerResponse.redirect("/").pipe(
-            HttpServerResponse.setCookieUnsafe(ServerAuth.sessionCookieName(request.headers.host), token, {
-              path: "/",
-              httpOnly: true,
-              sameSite: "lax",
-              maxAge: Duration.seconds(ServerAuth.SESSION_TTL_SECONDS),
-            }),
-          )
+        Effect.fn(function* () {
+          return yield* new UnauthorizedError({ message: "Remote pairing is disabled in PetriCode" })
         }),
       )
   }),

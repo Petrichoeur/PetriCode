@@ -57,15 +57,13 @@
 
   "model": {
     "providerID": "vllm-interne",
-    "modelID": "qwen3-coder-32b"
+    "model": "qwen3-coder-32b"
   },
 
   // 3. Recommandé en espace restreint sans accès Internet : limiter l'outil webfetch
-  //    aux domaines internes autorisés ou le désactiver via permissions.
-  "permissions": {
-    "webfetch": {
-      "https://docs.entreprise.interne/*": "allow",
-      "*": "ask"
-    }
-  }
+  //    aux domaines internes autorisés (dernière règle correspondante prioritaire).
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "webfetch", "resource": "https://docs.entreprise.interne/*", "effect": "allow" }
+  ]
 }

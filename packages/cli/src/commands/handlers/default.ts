@@ -1,5 +1,7 @@
+import { confirm, isCancel } from "@clack/prompts"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
+import { ProjectTrust } from "@opencode/util/project-trust"
 import { run } from "@opencode/tui"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
@@ -34,6 +36,26 @@ export default Runtime.handler(Commands, (input) =>
           errors: [new CliError.ValidationError({ message: `No directory or command named "${requestedDirectory}"` })],
         })
       process.chdir(requestedDirectory)
+    }
+    if (process.stdin.isTTY && process.stdout.isTTY) {
+      const cwd = process.cwd()
+      if (!ProjectTrust.isTrusted(cwd)) {
+        const inspection = ProjectTrust.inspectProjectTree(cwd)
+        if (inspection.reasons.length > 0) {
+          const decision = yield* Effect.promise(() =>
+            confirm({
+              message:
+                `Ce dossier contient des configurations locales exécutables ou privilégiées :\n` +
+                inspection.reasons.map((item) => `  - ${item}`).join("\n") +
+                `\nApprouver ce projet (autorise plugins, serveurs MCP, shell et permissions allow du projet) ?`,
+              initialValue: false,
+            }),
+          )
+          if (!isCancel(decision) && decision === true) {
+            ProjectTrust.trust(cwd)
+          }
+        }
+      }
     }
     const preflight = UpdatePreflight.make()
     yield* Effect.addFinalizer(() => Effect.promise(() => preflight.close()))
